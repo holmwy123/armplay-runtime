@@ -34,5 +34,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release view armplay-latest >/dev/null 2>&1 || gh release create armplay-latest --title "armplay-latest" --notes "The shared Linux base for ArmPlay's runtime programs (PS4, PC). Built by armplay-shadps4's workflow."
-          gh release upload armplay-latest out/* --clobber
+          gh release view armplay-latest -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create armplay-latest -R "$GITHUB_REPOSITORY" --title "armplay-latest" --notes "The shared Linux base for ArmPlay's runtime programs (PS4, PC). Built by armplay-shadps4's workflow."
+          gh release upload armplay-latest out/* --clobber -R "$GITHUB_REPOSITORY"
