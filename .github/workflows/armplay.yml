@@ -1,0 +1,38 @@
+name: armplay
+
+# The Linux base every ArmPlay runtime program shares (PS4 now, PC games next): glibc and its loader, the Vulkan loader,
+# the Vortek graphics relay (client side), X11 pieces, certificates. Built by armplay-shadps4's workflow (it holds the build
+# scripts) and published here as the one place ArmPlay downloads it from, so the PS4 and PC add-ons never download it twice.
+
+on:
+  workflow_dispatch:
+  repository_dispatch:
+    types: [base-built]
+  schedule:
+    - cron: "17 9 * * 1"
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fetch the base from the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir out
+          for f in runtime-base.zip runtime-base.manifest.json jnilibs.zip; do
+            curl -fsSL -o "out/$f" "https://github.com/holmwy123/armplay-shadps4/releases/download/armplay-latest/$f"
+          done
+          ls -la out
+          unzip -l out/runtime-base.zip | tail -3
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view armplay-latest >/dev/null 2>&1 || gh release create armplay-latest --title "armplay-latest" --notes "The shared Linux base for ArmPlay's runtime programs (PS4, PC). Built by armplay-shadps4's workflow."
+          gh release upload armplay-latest out/* --clobber
