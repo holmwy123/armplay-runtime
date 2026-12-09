@@ -1,0 +1,42 @@
+name: ps2-resources
+
+# The files ArmPlay's PlayStation 2 core (ARMSX2's libretro core) needs next to it: its "resources" folder (shaders, GameIndex.yaml,
+# fonts, upscale patterns) plus ARMSX2's mobile game fixes. Taken from ARMSX2's own repository (GPL-3.0) and packed as one zip,
+# so ArmPlay downloads 11 MB instead of the whole source. Rebuilt weekly and by hand; ArmPlay checks the file's id for a new one.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 9 * * 2"
+
+permissions:
+  contents: write
+
+jobs:
+  pack:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Get ARMSX2's resources (only that folder)
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/ARMSX2/ARMSX2 src
+          cd src
+          git sparse-checkout set bin/resources bin/resources-overlay
+          echo "ARMSX2 commit: $(git rev-parse HEAD)" | tee ../commit.txt
+          mkdir -p ../pack/resources
+          cp -r bin/resources/. ../pack/resources/
+          # the mobile game fixes sit beside GameIndex.yaml where the core looks for them
+          cp bin/resources-overlay/armsx2_overrides.yaml ../pack/resources/ || true
+          cp ../commit.txt ../pack/resources/ARMSX2-COMMIT.txt
+          cp COPYING.GPLv3 ../pack/resources/ 2>/dev/null || git show HEAD:COPYING.GPLv3 > ../pack/resources/COPYING.GPLv3 || true
+      - name: Zip
+        run: |
+          cd pack && zip -qr ../ps2-resources.zip resources && cd ..
+          ls -la ps2-resources.zip; unzip -l ps2-resources.zip | tail -2
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view ps2-latest -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create ps2-latest -R "$GITHUB_REPOSITORY" --title "ps2-latest" --notes "Files for ArmPlay's PlayStation 2 core (from ARMSX2, GPL-3.0)."
+          gh release upload ps2-latest ps2-resources.zip --clobber -R "$GITHUB_REPOSITORY"
